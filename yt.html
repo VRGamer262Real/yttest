@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>High-Speed YT Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0f172a; color: white; font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .spinner { border: 3px solid rgba(255,255,255,0.1); border-top: 3px solid #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="glass w-full max-w-lg p-8 rounded-2xl shadow-2xl">
+        <h2 class="text-3xl font-bold mb-2 text-blue-400">Video Downloader</h2>
+        <p class="text-slate-400 mb-6 text-sm">Download YouTube, Shorts, and more in 1080p 60fps.</p>
+
+        <div class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">YouTube URL</label>
+                <input id="videoUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." 
+                    class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Quality</label>
+                    <select id="quality" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white outline-none">
+                        <option value="1080">1080p (60fps)</option>
+                        <option value="2160">4K (If available)</option>
+                        <option value="720">720p</option>
+                        <option value="480">480p</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Codec</label>
+                    <select id="codec" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white outline-none">
+                        <option value="h264">H264 (Best for Chromebooks)</option>
+                        <option value="av1">AV1 (Better quality/Smaller)</option>
+                        <option value="vp9">VP9</option>
+                    </select>
+                </div>
+            </div>
+
+            <button id="downloadBtn" onclick="handleDownload()" 
+                class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                <span>Fetch Video</span>
+            </button>
+
+            <div id="status" class="hidden text-center p-3 rounded-lg text-sm"></div>
+        </div>
+
+        <div class="mt-8 pt-6 border-top border-slate-800 text-[10px] text-slate-600 text-center uppercase tracking-widest">
+            Powered by Cobalt API • No Ads • No Tracking
+        </div>
+    </div>
+
+    <script>
+        async function handleDownload() {
+            const url = document.getElementById('videoUrl').value;
+            const quality = document.getElementById('quality').value;
+            const codec = document.getElementById('codec').value;
+            const btn = document.getElementById('downloadBtn');
+            const status = document.getElementById('status');
+
+            if (!url) {
+                showStatus("Please enter a URL", "bg-red-900/30 text-red-400");
+                return;
+            }
+
+            // UI Update
+            btn.disabled = true;
+            btn.innerHTML = `<div class="spinner"></div> <span>Processing...</span>`;
+            status.classList.add('hidden');
+
+            try {
+                // Using the Cobalt public API
+                const response = await fetch('https://api.cobalt.tools/api/json', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        url: url,
+                        videoQuality: quality,
+                        youtubeVideoCodec: codec,
+                        filenameStyle: 'pretty',
+                        downloadMode: 'auto'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'stream' || data.status === 'redirect') {
+                    showStatus("Download Starting...", "bg-green-900/30 text-green-400");
+                    window.location.href = data.url; // Trigger download
+                } else if (data.status === 'error') {
+                    showStatus("Error: " + (data.text || "Unknown error"), "bg-red-900/30 text-red-400");
+                } else if (data.status === 'picker') {
+                    showStatus("Multiple files found. Opening selection...", "bg-blue-900/30 text-blue-400");
+                    window.open(data.picker[0].url, '_blank');
+                } else {
+                    showStatus("Unexpected response from server.", "bg-yellow-900/30 text-yellow-400");
+                }
+            } catch (error) {
+                console.error(error);
+                showStatus("Failed to connect to API. School WiFi might be blocking it.", "bg-red-900/30 text-red-400");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Fetch Video</span>`;
+            }
+        }
+
+        function showStatus(text, classes) {
+            const status = document.getElementById('status');
+            status.className = `block text-center p-3 rounded-lg text-sm ${classes}`;
+            status.innerText = text;
+        }
+    </script>
+</body>
+</html>
